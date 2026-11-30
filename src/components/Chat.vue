@@ -1,0 +1,778 @@
+<script setup>
+import { computed, nextTick, ref } from "vue";
+
+const messages = ref([]);
+const input = ref("");
+const inputRef = ref(null);
+const scrollRef = ref(null);
+const activeHistory = ref(0);
+
+const history = [
+  { title: "Spring AI 流式对话" },
+  { title: "Vue3 组件通信" },
+  { title: "邮件助手 Tool Calling" },
+];
+
+const suggestions = [
+  {
+    title: "写一段代码",
+    desc: "用 Vue3 写一个 TodoList 组件",
+    prompt: "用 Vue3 写一个 TodoList 组件",
+  },
+  {
+    title: "解释概念",
+    desc: "什么是 Spring AI 的 Tool Calling？",
+    prompt: "什么是 Spring AI 的 Tool Calling？",
+  },
+  {
+    title: "帮我润色",
+    desc: "把这段话改写得更正式",
+    prompt: "帮我把这段话改写得更正式：今天的实训任务完成了。",
+  },
+  {
+    title: "制定计划",
+    desc: "制定一周的 Java 学习计划",
+    prompt: "帮我制定一周的 Java 学习计划",
+  },
+];
+
+const canSend = computed(() => input.value.trim().length > 0);
+
+/** 把输入框高度限制在 160px 以内，随内容自动增长 */
+function autoResize() {
+  const el = inputRef.value;
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 160) + "px";
+}
+
+/** 清空输入框并恢复高度 */
+function resetInput() {
+  input.value = "";
+  nextTick(() => {
+    if (inputRef.value) inputRef.value.style.height = "auto";
+  });
+}
+
+/** 滚动到最新消息 */
+function scrollToBottom() {
+  nextTick(() => {
+    const el = scrollRef.value;
+    if (el) el.scrollTop = el.scrollHeight;
+  });
+}
+
+function send(text = input.value) {
+  const content = String(text).trim();
+  if (!content) return;
+
+  messages.value.push({ role: "user", content });
+  resetInput();
+
+  // 第 4 步会替换成真实的流式请求
+  messages.value.push({
+    role: "assistant",
+    content: "（界面已完成，下一步接入 Spring AI 流式对话。）",
+  });
+  scrollToBottom();
+}
+
+function useSuggestion(item) {
+  send(item.prompt);
+}
+
+function newChat() {
+  messages.value = [];
+  resetInput();
+  activeHistory.value = -1;
+}
+</script>
+
+<template>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-logo">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <path d="M4 12a8 8 0 1 1 8 8" stroke-linecap="round" />
+            <path d="M4 12v4a4 4 0 0 0 4 4h1" stroke-linecap="round" />
+            <circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none" />
+          </svg>
+        </span>
+        <span class="brand-name">AI 助手</span>
+      </div>
+
+      <button class="new-chat" type="button" @click="newChat">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path d="M12 5v14M5 12h14" stroke-linecap="round" />
+        </svg>
+        新对话
+      </button>
+
+      <div class="history">
+        <p class="history-title">今天</p>
+        <button
+          v-for="(item, index) in history"
+          :key="item.title"
+          class="history-item"
+          :class="{ active: activeHistory === index }"
+          type="button"
+          @click="activeHistory = index"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <path
+              d="M21 12a8 8 0 0 1-8 8H6l-3 2 1-4a8 8 0 1 1 17-6Z"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span>{{ item.title }}</span>
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <span class="user-avatar">我</span>
+        <div class="user-meta">
+          <span>同学</span>
+          <small>本地开发</small>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="model">
+          <span>AI 助手</span>
+          <span class="model-badge">流式</span>
+        </div>
+        <button class="ghost-btn" type="button" title="新对话" @click="newChat">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M12 5v14M5 12h14" stroke-linecap="round" />
+          </svg>
+        </button>
+      </header>
+
+      <section ref="scrollRef" class="chat">
+        <div v-if="messages.length === 0" class="welcome">
+          <div class="welcome-logo">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+            >
+              <path d="M4 12a8 8 0 1 1 8 8" stroke-linecap="round" />
+              <path d="M4 12v4a4 4 0 0 0 4 4h1" stroke-linecap="round" />
+              <circle
+                cx="15"
+                cy="9"
+                r="1.2"
+                fill="currentColor"
+                stroke="none"
+              />
+            </svg>
+          </div>
+          <h1>我是 AI 助手，很高兴见到你！</h1>
+          <p class="welcome-sub">我可以帮你写代码、解释概念，或者随便聊聊。</p>
+
+          <div class="cards">
+            <button
+              v-for="item in suggestions"
+              :key="item.title"
+              class="card"
+              type="button"
+              @click="useSuggestion(item)"
+            >
+              <span class="card-title">{{ item.title }}</span>
+              <span class="card-desc">{{ item.desc }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div v-else class="message-list">
+          <div
+            v-for="(message, index) in messages"
+            :key="index"
+            class="message"
+            :class="message.role"
+          >
+            <span v-if="message.role === 'assistant'" class="msg-avatar ai"
+              >AI</span
+            >
+            <div class="bubble">{{ message.content }}</div>
+            <span v-if="message.role === 'user'" class="msg-avatar me">我</span>
+          </div>
+        </div>
+      </section>
+
+      <footer class="composer-wrap">
+        <div class="composer">
+          <textarea
+            ref="inputRef"
+            v-model="input"
+            rows="1"
+            placeholder="给 AI 助手发送消息，Enter 发送，Shift + Enter 换行"
+            @input="autoResize"
+            @keydown.enter.exact.prevent="send()"
+          ></textarea>
+          <div class="composer-actions">
+            <button class="icon-btn" type="button" title="附件功能暂未开放">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+              >
+                <path
+                  d="M21 11.5 12.5 20a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              class="send-btn"
+              type="button"
+              :disabled="!canSend"
+              @click="send()"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+              >
+                <path
+                  d="M12 19V5M6 11l6-6 6 6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <p class="disclaimer">内容由 AI 生成，请仔细甄别</p>
+      </footer>
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.app {
+  display: flex;
+  height: 100vh;
+  min-height: 0;
+  color: #1f2329;
+  background: #ffffff;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", sans-serif;
+}
+
+/* ---------- 侧边栏 ---------- */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 260px;
+  flex-shrink: 0;
+  padding: 18px 12px 14px;
+  background: #f9fafc;
+  border-right: 1px solid #e8ebf0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px 20px;
+}
+
+.brand-logo {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #5b7cff, #3d5afe);
+}
+
+.brand-logo svg {
+  width: 21px;
+  height: 21px;
+}
+
+.brand-name {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.new-chat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  margin: 0 2px 18px;
+  border: 0;
+  border-radius: 10px;
+  color: #3d5afe;
+  background: #eef2ff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.new-chat:hover {
+  background: #e3eaff;
+}
+
+.new-chat svg {
+  width: 16px;
+  height: 16px;
+}
+
+.history {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.history-title {
+  margin: 4px 10px 8px;
+  color: #9aa0aa;
+  font-size: 12px;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: #55606e;
+  background: transparent;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.history-item:hover {
+  background: #eef1f6;
+}
+
+.history-item.active {
+  color: #3355ee;
+  background: #e9efff;
+}
+
+.history-item svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+.history-item span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 8px 2px;
+  border-top: 1px solid #eceff3;
+}
+
+.user-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #5b6472;
+  background: #e6e9ee;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.user-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.user-meta span {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.user-meta small {
+  color: #9aa0aa;
+  font-size: 11.5px;
+}
+
+/* ---------- 主区域 ---------- */
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  flex-shrink: 0;
+  padding: 0 20px;
+}
+
+.model {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.model-badge {
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: #5a6bd8;
+  background: #eef2ff;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.ghost-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  color: #6b7280;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ghost-btn:hover {
+  background: #f2f4f7;
+}
+
+.ghost-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 24px 8px;
+}
+
+/* ---------- 欢迎页 ---------- */
+.welcome {
+  width: min(760px, 100%);
+  margin: auto;
+  padding-bottom: 32px;
+  text-align: center;
+}
+
+.welcome-logo {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 18px;
+  border-radius: 20px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #5b7cff, #3d5afe);
+  box-shadow: 0 10px 26px rgba(61, 90, 254, 0.24);
+}
+
+.welcome-logo svg {
+  width: 36px;
+  height: 36px;
+}
+
+.welcome h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.welcome-sub {
+  margin: 10px 0 0;
+  color: #8b909a;
+  font-size: 14px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 30px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 14px 16px;
+  border: 1px solid #e6e9ef;
+  border-radius: 14px;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.card:hover {
+  border-color: #c9d4ff;
+  background: #f8faff;
+  box-shadow: 0 6px 18px rgba(61, 90, 254, 0.08);
+}
+
+.card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #2b3440;
+}
+
+.card-desc {
+  font-size: 12.5px;
+  color: #8b909a;
+}
+
+/* ---------- 消息 ---------- */
+.message-list {
+  width: min(760px, 100%);
+  padding: 8px 0 24px;
+}
+
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+
+.message.user {
+  justify-content: flex-end;
+}
+
+.msg-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.msg-avatar.ai {
+  color: #ffffff;
+  background: linear-gradient(135deg, #5b7cff, #3d5afe);
+}
+
+.msg-avatar.me {
+  border-radius: 50%;
+  color: #5b6472;
+  background: #e6e9ee;
+}
+
+.bubble {
+  max-width: min(640px, calc(100% - 44px));
+  padding: 10px 14px;
+  border-radius: 16px 16px 16px 4px;
+  color: #1f2329;
+  background: #f5f7fa;
+  font-size: 14.5px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.message.assistant .bubble {
+  padding: 4px 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+.message.user .bubble {
+  color: #1f2329;
+  background: #eef2ff;
+  border-radius: 16px 16px 4px 16px;
+}
+
+/* ---------- 输入区 ---------- */
+.composer-wrap {
+  width: min(820px, calc(100% - 48px));
+  flex-shrink: 0;
+  margin: 0 auto;
+  padding: 6px 0 16px;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 10px 10px 10px 18px;
+  border: 1px solid #dfe3ea;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 6px 22px rgba(31, 35, 41, 0.07);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.composer:focus-within {
+  border-color: #b9c8ff;
+  box-shadow: 0 8px 26px rgba(61, 90, 254, 0.12);
+}
+
+.composer textarea {
+  flex: 1;
+  max-height: 160px;
+  padding: 6px 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.composer textarea::placeholder {
+  color: #a6abb5;
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  color: #9aa0aa;
+  background: transparent;
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  color: #5b6472;
+  background: #f2f4f7;
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.send-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  color: #ffffff;
+  background: #4d6bfe;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    transform 0.1s ease;
+}
+
+.send-btn:hover:not(:disabled) {
+  background: #3d5afe;
+}
+
+.send-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.send-btn:disabled {
+  background: #cbd3e6;
+  cursor: not-allowed;
+}
+
+.send-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.disclaimer {
+  margin: 10px 0 0;
+  color: #a6abb5;
+  font-size: 12px;
+  text-align: center;
+}
+
+@media (max-width: 860px) {
+  .sidebar {
+    display: none;
+  }
+
+  .composer-wrap {
+    width: calc(100% - 32px);
+  }
+
+  .chat {
+    padding: 12px 16px 8px;
+  }
+}
+</style>
