@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, ref } from "vue";
+import aiAvatar from "../../qwen.png";
 
 const messages = ref([]);
 const input = ref("");
@@ -253,25 +254,12 @@ function newChat() {
       <section ref="scrollRef" class="chat">
         <div v-if="messages.length === 0" class="welcome">
           <div class="welcome-logo">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-            >
-              <path d="M4 12a8 8 0 1 1 8 8" stroke-linecap="round" />
-              <path d="M4 12v4a4 4 0 0 0 4 4h1" stroke-linecap="round" />
-              <circle
-                cx="15"
-                cy="9"
-                r="1.2"
-                fill="currentColor"
-                stroke="none"
-              />
-            </svg>
+            <img :src="aiAvatar" alt="千问" />
           </div>
           <h1>千问大小姐驾到！</h1>
-          <p class="welcome-sub">本小姐可以帮你写代码、解释概念，或者随便聊聊。</p>
+          <p class="welcome-sub">
+            本小姐可以帮你写代码、解释概念，或者随便聊聊。
+          </p>
 
           <div class="cards">
             <button
@@ -294,9 +282,9 @@ function newChat() {
             class="message"
             :class="message.role"
           >
-            <span v-if="message.role === 'assistant'" class="msg-avatar ai"
-              >AI</span
-            >
+            <span v-if="message.role === 'assistant'" class="msg-avatar ai">
+              <img :src="aiAvatar" alt="千问" />
+            </span>
             <div class="bubble">
               <span>{{ message.content }}</span>
               <span v-if="message.streaming" class="cursor"></span>
@@ -609,20 +597,20 @@ function newChat() {
 }
 
 .welcome-logo {
-  display: grid;
-  place-items: center;
   width: 64px;
   height: 64px;
   margin: 0 auto 18px;
   border-radius: 20px;
-  color: #ffffff;
-  background: linear-gradient(135deg, #5b7cff, #3d5afe);
+  overflow: hidden;
+  background: #eef2ff;
   box-shadow: 0 10px 26px rgba(61, 90, 254, 0.24);
 }
 
-.welcome-logo svg {
-  width: 36px;
-  height: 36px;
+.welcome-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .welcome h1 {
@@ -708,8 +696,15 @@ function newChat() {
 }
 
 .msg-avatar.ai {
-  color: #ffffff;
-  background: linear-gradient(135deg, #5b7cff, #3d5afe);
+  overflow: hidden;
+  background: #eef2ff;
+}
+
+.msg-avatar.ai img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .msg-avatar.me {
