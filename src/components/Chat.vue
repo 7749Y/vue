@@ -183,7 +183,7 @@ function newChat() {
             <circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none" />
           </svg>
         </span>
-        <span class="brand-name">AI 助手</span>
+        <span class="brand-name">千问大小姐</span>
       </div>
 
       <button class="new-chat" type="button" @click="newChat">
@@ -236,8 +236,7 @@ function newChat() {
     <main class="main">
       <header class="topbar">
         <div class="model">
-          <span>AI 助手</span>
-          <span class="model-badge">流式</span>
+          <span>千问大小姐</span>
         </div>
         <button class="ghost-btn" type="button" title="新对话" @click="newChat">
           <svg
@@ -271,8 +270,8 @@ function newChat() {
               />
             </svg>
           </div>
-          <h1>我是 AI 助手，很高兴见到你！</h1>
-          <p class="welcome-sub">我可以帮你写代码、解释概念，或者随便聊聊。</p>
+          <h1>千问大小姐驾到！</h1>
+          <p class="welcome-sub">本小姐可以帮你写代码、解释概念，或者随便聊聊。</p>
 
           <div class="cards">
             <button
@@ -313,7 +312,7 @@ function newChat() {
             ref="inputRef"
             v-model="input"
             rows="1"
-            placeholder="给 AI 助手发送消息，Enter 发送，Shift + Enter 换行"
+            placeholder="给千问大小姐发送消息，Enter 发送，Shift + Enter 换行"
             @input="autoResize"
             @keydown.enter.exact.prevent="send()"
           ></textarea>
