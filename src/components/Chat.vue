@@ -38,6 +38,10 @@ const suggestions = [
 
 const canSend = computed(() => input.value.trim().length > 0);
 
+const API_BASE = "http://localhost:8080";
+const isStreaming = ref(false);
+let abortController = null;
+
 /** 把输入框高度限制在 160px 以内，随内容自动增长 */
 function autoResize() {
   const el = inputRef.value;
@@ -62,19 +66,93 @@ function scrollToBottom() {
   });
 }
 
-function send(text = input.value) {
+/** 解析 SSE 文本，返回尚未处理完的剩余内容 */
+function consumeEvents(buffer, reply) {
+  const separator = /\r?\n\r?\n/;
+  let match = separator.exec(buffer);
+
+  while (match) {
+    const rawEvent = buffer.slice(0, match.index);
+    buffer = buffer.slice(match.index + match[0].length);
+
+    const data = rawEvent
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith("data:"))
+      // 后端不会在 data: 后额外加空格，保留原样才能不破坏代码缩进
+      .map((line) => line.slice(5))
+      .join("\n");
+
+    if (data) {
+      reply.content += data;
+      scrollToBottom();
+    }
+
+    match = separator.exec(buffer);
+  }
+
+  return buffer;
+}
+
+/** 通过 fetch 读取 Spring AI 的 SSE 流式响应 */
+async function send(text = input.value) {
   const content = String(text).trim();
-  if (!content) return;
+  if (!content || isStreaming.value) return;
 
   messages.value.push({ role: "user", content });
   resetInput();
 
-  // 第 4 步会替换成真实的流式请求
-  messages.value.push({
-    role: "assistant",
-    content: "（界面已完成，下一步接入 Spring AI 流式对话。）",
-  });
+  const reply = { role: "assistant", content: "", streaming: true };
+  messages.value.push(reply);
   scrollToBottom();
+
+  isStreaming.value = true;
+  abortController = new AbortController();
+
+  try {
+    const response = await fetch(
+      `${API_BASE}/ai/stream?msg=${encodeURIComponent(content)}`,
+      {
+        headers: { Accept: "text/event-stream" },
+        signal: abortController.signal,
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    if (!response.body) {
+      throw new Error("当前浏览器不支持流式响应");
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      buffer = consumeEvents(buffer, reply);
+    }
+
+    buffer += decoder.decode();
+    consumeEvents(buffer + "\n\n", reply);
+  } catch (error) {
+    if (error.name === "AbortError") {
+      if (!reply.content) reply.content = "（已停止生成）";
+    } else {
+      reply.content += `${reply.content ? "\n" : ""}请求失败：${error.message}`;
+    }
+  } finally {
+    reply.streaming = false;
+    isStreaming.value = false;
+    abortController = null;
+    scrollToBottom();
+  }
+}
+
+function stop() {
+  if (abortController) abortController.abort();
 }
 
 function useSuggestion(item) {
@@ -82,6 +160,7 @@ function useSuggestion(item) {
 }
 
 function newChat() {
+  stop();
   messages.value = [];
   resetInput();
   activeHistory.value = -1;
@@ -219,7 +298,10 @@ function newChat() {
             <span v-if="message.role === 'assistant'" class="msg-avatar ai"
               >AI</span
             >
-            <div class="bubble">{{ message.content }}</div>
+            <div class="bubble">
+              <span>{{ message.content }}</span>
+              <span v-if="message.streaming" class="cursor"></span>
+            </div>
             <span v-if="message.role === 'user'" class="msg-avatar me">我</span>
           </div>
         </div>
@@ -251,6 +333,18 @@ function newChat() {
               </svg>
             </button>
             <button
+              v-if="isStreaming"
+              class="send-btn stop"
+              type="button"
+              title="停止生成"
+              @click="stop"
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor">
+                <rect x="7" y="7" width="10" height="10" rx="2" />
+              </svg>
+            </button>
+            <button
+              v-else
               class="send-btn"
               type="button"
               :disabled="!canSend"
@@ -753,6 +847,35 @@ function newChat() {
 .send-btn svg {
   width: 18px;
   height: 18px;
+}
+
+.send-btn.stop {
+  background: #1f2329;
+}
+
+.send-btn.stop:hover {
+  background: #000000;
+}
+
+.send-btn.stop svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cursor {
+  display: inline-block;
+  width: 7px;
+  height: 15px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: #4d6bfe;
+  animation: cursor-blink 1s steps(1) infinite;
+}
+
+@keyframes cursor-blink {
+  50% {
+    opacity: 0;
+  }
 }
 
 .disclaimer {
