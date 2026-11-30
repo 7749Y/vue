@@ -365,7 +365,7 @@ function newChat() {
             </button>
           </div>
         </div>
-        <p class="disclaimer">内容由 AI 生成，请仔细甄别</p>
+        <p class="disclaimer">2024407030 张鑫宇</p>
       </footer>
     </main>
   </div>
