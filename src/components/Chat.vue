@@ -225,9 +225,9 @@ function newChat() {
       </div>
 
       <div class="sidebar-footer">
-        <span class="user-avatar">我</span>
+        <span class="user-avatar">张</span>
         <div class="user-meta">
-          <span>同学</span>
+          <span>张鑫宇</span>
           <small>本地开发</small>
         </div>
       </div>
@@ -302,7 +302,7 @@ function newChat() {
               <span>{{ message.content }}</span>
               <span v-if="message.streaming" class="cursor"></span>
             </div>
-            <span v-if="message.role === 'user'" class="msg-avatar me">我</span>
+            <span v-if="message.role === 'user'" class="msg-avatar me">张</span>
           </div>
         </div>
       </section>
@@ -365,7 +365,7 @@ function newChat() {
             </button>
           </div>
         </div>
-        <p class="disclaimer">2024407030 张鑫宇</p>
+        <p class="disclaimer">2024407030</p>
       </footer>
     </main>
   </div>
