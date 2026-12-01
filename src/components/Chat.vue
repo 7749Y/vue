@@ -83,7 +83,9 @@ function consumeEvents(buffer, reply) {
       .map((line) => line.slice(5))
       .join("\n");
 
-    if (data) {
+    if (data === "end") {
+      reply.done = true; // 后端自定义的结束标记，不显示到气泡里
+    } else if (data) {
       reply.content += data;
       scrollToBottom();
     }
@@ -111,7 +113,7 @@ async function send(text = input.value) {
 
   try {
     const response = await fetch(
-      `${API_BASE}/ai/stream?msg=${encodeURIComponent(content)}`,
+      `${API_BASE}/office/chat?msg=${encodeURIComponent(content)}`,
       {
         headers: { Accept: "text/event-stream" },
         signal: abortController.signal,
