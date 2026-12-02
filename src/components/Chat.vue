@@ -1,5 +1,7 @@
 <script setup>
 import { computed, nextTick, reactive, ref } from "vue";
+import { marked } from "marked";
+import DOMPurify from "dompurify";
 import aiAvatar from "../../qwen.png";
 
 const STORAGE_KEY = "qwen_chat_sessions_v1";
@@ -47,8 +49,24 @@ const suggestions = [
 const canSend = computed(() => input.value.trim().length > 0);
 
 const API_BASE = "http://localhost:8080";
+const USER_ID_KEY = "chat_user_id";
 const isStreaming = ref(false);
 let abortController = null;
+
+/** 浏览器本地固定用户ID，用于后端对话记忆隔离 */
+function getUserId() {
+  let id = localStorage.getItem(USER_ID_KEY);
+  if (!id) {
+    id = "user-" + Date.now();
+    localStorage.setItem(USER_ID_KEY, id);
+  }
+  return id;
+}
+
+/** 把模型返回的 Markdown 渲染为安全 HTML */
+function renderMarkdown(content) {
+  return DOMPurify.sanitize(marked.parse(content || ""));
+}
 
 /** 把输入框高度限制在 160px 以内，随内容自动增长 */
 function autoResize() {
@@ -168,7 +186,7 @@ function consumeEvents(buffer, reply) {
       .map((line) => line.slice(5))
       .join("\n");
 
-    if (data === "end") {
+    if (data === "[DONE]") {
       reply.done = true; // 后端自定义的结束标记，不显示到气泡里
     } else if (data) {
       reply.content += data;
@@ -207,7 +225,7 @@ async function send(text = input.value) {
 
   try {
     const response = await fetch(
-      `${API_BASE}/office/chat?msg=${encodeURIComponent(content)}`,
+      `${API_BASE}/office/chat?msg=${encodeURIComponent(content)}&userId=${encodeURIComponent(getUserId())}`,
       {
         headers: { Accept: "text/event-stream" },
         signal: abortController.signal,
@@ -386,7 +404,12 @@ function newChat() {
               <img :src="aiAvatar" alt="千问" />
             </span>
             <div class="bubble">
-              <span>{{ message.content }}</span>
+              <div
+                v-if="message.role === 'assistant'"
+                class="markdown"
+                v-html="renderMarkdown(message.content)"
+              ></div>
+              <span v-else>{{ message.content }}</span>
               <span v-if="message.streaming" class="cursor"></span>
             </div>
             <span v-if="message.role === 'user'" class="msg-avatar me">张</span>
@@ -836,6 +859,34 @@ function newChat() {
   padding: 4px 0;
   background: transparent;
   border-radius: 0;
+}
+
+.markdown {
+  white-space: normal;
+  overflow-x: auto;
+}
+
+.markdown :deep(p) {
+  margin: 0 0 8px;
+}
+
+.markdown :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.markdown :deep(table) {
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+
+.markdown :deep(th),
+.markdown :deep(td) {
+  border: 1px solid #dfe3ea;
+  padding: 4px 8px;
+}
+
+.markdown :deep(a) {
+  color: #3d5afe;
 }
 
 .message.user .bubble {
