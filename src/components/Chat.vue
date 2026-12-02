@@ -1,18 +1,25 @@
 <script setup>
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, reactive, ref } from "vue";
 import aiAvatar from "../../qwen.png";
 
-const messages = ref([]);
+const STORAGE_KEY = "qwen_chat_sessions_v1";
+
 const input = ref("");
 const inputRef = ref(null);
 const scrollRef = ref(null);
-const activeHistory = ref(0);
 
-const history = [
-  { title: "Spring AI 流式对话" },
-  { title: "Vue3 组件通信" },
-  { title: "邮件助手 Tool Calling" },
-];
+const sessions = ref(loadSessions());
+const activeSessionId = ref(
+  [...sessions.value].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.id ?? null,
+);
+const activeSession = computed(
+  () =>
+    sessions.value.find((item) => item.id === activeSessionId.value) ?? null,
+);
+const messages = computed(() => activeSession.value?.messages ?? []);
+const sortedSessions = computed(() =>
+  [...sessions.value].sort((a, b) => b.updatedAt - a.updatedAt),
+);
 
 const suggestions = [
   {
@@ -67,6 +74,84 @@ function scrollToBottom() {
   });
 }
 
+/** 从 localStorage 读取历史会话 */
+function loadSessions() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+
+    return list
+      .filter(
+        (item) =>
+          item && typeof item.id === "string" && Array.isArray(item.messages),
+      )
+      .map((item) => ({
+        id: item.id,
+        title:
+          typeof item.title === "string" && item.title ? item.title : "新对话",
+        createdAt: Number(item.createdAt) || Date.now(),
+        updatedAt: Number(item.updatedAt) || Date.now(),
+        messages: item.messages
+          .filter(
+            (message) =>
+              message?.role === "user" || message?.role === "assistant",
+          )
+          .map((message) => ({
+            role: message.role,
+            content: String(message.content ?? ""),
+          })),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+/** 把会话写入 localStorage（过滤掉临时的 streaming 状态） */
+function persist() {
+  try {
+    const data = sessions.value.map((session) => ({
+      id: session.id,
+      title: session.title,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+      messages: session.messages.map(({ role, content }) => ({
+        role,
+        content,
+      })),
+    }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // localStorage 不可用或空间不足时忽略，页面仍可正常使用
+  }
+}
+
+/** 用第一条用户消息生成会话标题 */
+function makeTitle(text) {
+  const title = text.replace(/\s+/g, " ").trim();
+  return title.length > 20 ? `${title.slice(0, 20)}…` : title || "新对话";
+}
+
+function createSession(firstMessage) {
+  const now = Date.now();
+  return reactive({
+    id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+    title: makeTitle(firstMessage),
+    messages: [],
+    createdAt: now,
+    updatedAt: now,
+  });
+}
+
+/** 切换会话；如果正在生成，先停止 */
+function selectSession(id) {
+  if (isStreaming.value) stop();
+  activeSessionId.value = id;
+  scrollToBottom();
+}
+
 /** 解析 SSE 文本，返回尚未处理完的剩余内容 */
 function consumeEvents(buffer, reply) {
   const separator = /\r?\n\r?\n/;
@@ -101,11 +186,20 @@ async function send(text = input.value) {
   const content = String(text).trim();
   if (!content || isStreaming.value) return;
 
-  messages.value.push({ role: "user", content });
-  resetInput();
+  let session = activeSession.value;
+  if (!session) {
+    session = createSession(content);
+    sessions.value.unshift(session);
+    activeSessionId.value = session.id;
+  }
 
-  const reply = { role: "assistant", content: "", streaming: true };
-  messages.value.push(reply);
+  session.messages.push({ role: "user", content });
+  session.updatedAt = Date.now();
+  resetInput();
+  persist();
+
+  const reply = reactive({ role: "assistant", content: "", streaming: true });
+  session.messages.push(reply);
   scrollToBottom();
 
   isStreaming.value = true;
@@ -150,6 +244,8 @@ async function send(text = input.value) {
     reply.streaming = false;
     isStreaming.value = false;
     abortController = null;
+    session.updatedAt = Date.now();
+    persist();
     scrollToBottom();
   }
 }
@@ -164,9 +260,8 @@ function useSuggestion(item) {
 
 function newChat() {
   stop();
-  messages.value = [];
+  activeSessionId.value = null;
   resetInput();
-  activeHistory.value = -1;
 }
 </script>
 
@@ -202,14 +297,17 @@ function newChat() {
       </button>
 
       <div class="history">
-        <p class="history-title">今天</p>
+        <p class="history-title">历史对话</p>
+        <p v-if="sortedSessions.length === 0" class="history-empty">
+          暂无历史对话
+        </p>
         <button
-          v-for="(item, index) in history"
-          :key="item.title"
+          v-for="session in sortedSessions"
+          :key="session.id"
           class="history-item"
-          :class="{ active: activeHistory === index }"
+          :class="{ active: session.id === activeSessionId }"
           type="button"
-          @click="activeHistory = index"
+          @click="selectSession(session.id)"
         >
           <svg
             viewBox="0 0 24 24"
@@ -223,7 +321,7 @@ function newChat() {
               stroke-linejoin="round"
             />
           </svg>
-          <span>{{ item.title }}</span>
+          <span>{{ session.title }}</span>
         </button>
       </div>
 
@@ -447,6 +545,13 @@ function newChat() {
   margin: 4px 10px 8px;
   color: #9aa0aa;
   font-size: 12px;
+}
+
+.history-empty {
+  margin: 0;
+  padding: 8px 10px;
+  color: #b0b6c0;
+  font-size: 12.5px;
 }
 
 .history-item {
