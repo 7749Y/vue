@@ -1,7 +1,14 @@
 <script setup>
 import { computed, nextTick, reactive, ref } from "vue";
+import { useRouter } from "vue-router";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
+import {
+  clearSession,
+  getEmail,
+  getUserId as getAuthUserId,
+  logout as logoutEmail,
+} from "@/utils/auth";
 import aiAvatar from "../../qwen.png";
 
 const STORAGE_KEY = "qwen_chat_sessions_v1";
@@ -53,14 +60,22 @@ const USER_ID_KEY = "chat_user_id";
 const isStreaming = ref(false);
 let abortController = null;
 
-/** 浏览器本地固定用户ID，用于后端对话记忆隔离 */
+const router = useRouter();
+const currentEmail = getEmail() || "未登录";
+const emailInitial = currentEmail.charAt(0).toUpperCase();
+
+/** 优先使用登录用户的数据库ID，保证聊天记忆按账号隔离 */
 function getUserId() {
-  let id = localStorage.getItem(USER_ID_KEY);
-  if (!id) {
-    id = "user-" + Date.now();
-    localStorage.setItem(USER_ID_KEY, id);
+  return getAuthUserId() || localStorage.getItem(USER_ID_KEY) || "anonymous";
+}
+
+async function logout() {
+  try {
+    await logoutEmail();
+  } finally {
+    clearSession();
+    router.push("/login");
   }
-  return id;
 }
 
 /** 把模型返回的 Markdown 渲染为安全 HTML */
@@ -344,11 +359,12 @@ function newChat() {
       </div>
 
       <div class="sidebar-footer">
-        <span class="user-avatar">张</span>
+        <span class="user-avatar">{{ emailInitial }}</span>
         <div class="user-meta">
-          <span>张鑫宇</span>
-          <small>本地开发</small>
+          <span>{{ currentEmail }}</span>
+          <small>已登录</small>
         </div>
+        <button class="logout-btn" type="button" @click="logout">退出</button>
       </div>
     </aside>
 
@@ -640,10 +656,15 @@ function newChat() {
 .user-meta {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   line-height: 1.35;
 }
 
 .user-meta span {
+  max-width: 132px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 13.5px;
   font-weight: 500;
 }
@@ -651,6 +672,22 @@ function newChat() {
 .user-meta small {
   color: #9aa0aa;
   font-size: 11.5px;
+}
+
+.logout-btn {
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  color: #8b909a;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.logout-btn:hover {
+  color: #3d5afe;
+  background: #eef2ff;
 }
 
 /* ---------- 主区域 ---------- */
