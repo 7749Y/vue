@@ -7,7 +7,7 @@ import {
   clearSession,
   getEmail,
   getUserId as getAuthUserId,
-  logout as logoutEmail,
+  logoutEmail,
 } from "@/utils/auth";
 import aiAvatar from "../../qwen.png";
 
