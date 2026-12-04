@@ -9,6 +9,7 @@ import {
 } from "@/utils/auth";
 import aiAvatar from "../../qwen.png";
 
+
 const props = defineProps({
   mode: { type: String, default: "login" },
 });
