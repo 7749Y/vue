@@ -1,14 +1,9 @@
 <script setup>
 import { computed, nextTick, reactive, ref } from "vue";
-import { useRouter } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
-import {
-  clearSession,
-  getEmail,
-  getUserId as getAuthUserId,
-  logoutEmail,
-} from "@/utils/auth";
+import { clearSession, getEmail, getToken, logoutEmail } from "@/utils/auth";
 import aiAvatar from "../../qwen.png";
 
 const STORAGE_KEY = "qwen_chat_sessions_v1";
@@ -56,18 +51,12 @@ const suggestions = [
 const canSend = computed(() => input.value.trim().length > 0);
 
 const API_BASE = "http://localhost:8080";
-const USER_ID_KEY = "chat_user_id";
 const isStreaming = ref(false);
 let abortController = null;
 
 const router = useRouter();
 const currentEmail = getEmail() || "未登录";
 const emailInitial = currentEmail.charAt(0).toUpperCase();
-
-/** 优先使用登录用户的数据库ID，保证聊天记忆按账号隔离 */
-function getUserId() {
-  return getAuthUserId() || localStorage.getItem(USER_ID_KEY) || "anonymous";
-}
 
 async function logout() {
   try {
@@ -240,13 +229,21 @@ async function send(text = input.value) {
 
   try {
     const response = await fetch(
-      `${API_BASE}/office/chat?msg=${encodeURIComponent(content)}&userId=${encodeURIComponent(getUserId())}`,
+      `${API_BASE}/office/chat?msg=${encodeURIComponent(content)}`,
       {
-        headers: { Accept: "text/event-stream" },
+        headers: {
+          Accept: "text/event-stream",
+          token: getToken(),
+        },
         signal: abortController.signal,
       },
     );
 
+    if (response.status === 401) {
+      clearSession();
+      router.replace("/login");
+      throw new Error("登录已过期，请重新登录");
+    }
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
@@ -328,6 +325,11 @@ function newChat() {
         </svg>
         新对话
       </button>
+
+      <nav class="module-nav">
+        <RouterLink class="module-link" to="/todo">待办与日程</RouterLink>
+        <RouterLink class="module-link" to="/dashboard">数据看板</RouterLink>
+      </nav>
 
       <div class="history">
         <p class="history-title">历史对话</p>
@@ -572,6 +574,34 @@ function newChat() {
 .new-chat svg {
   width: 16px;
   height: 16px;
+}
+
+.module-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 2px 16px;
+}
+
+.module-link {
+  padding: 9px 12px;
+  border-radius: 9px;
+  color: #55606e;
+  font-size: 13.5px;
+  text-decoration: none;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.module-link:hover {
+  background: #eef1f6;
+}
+
+.module-link.router-link-active {
+  color: #3355ee;
+  background: #e9efff;
+  font-weight: 500;
 }
 
 .history {
