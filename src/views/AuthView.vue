@@ -25,6 +25,7 @@ const countdown = ref(0);
 const codeRef = ref(null);
 let timer = null;
 
+
 const isRegister = computed(() => props.mode === "register");
 const scene = computed(() => (isRegister.value ? "register" : "login"));
 
