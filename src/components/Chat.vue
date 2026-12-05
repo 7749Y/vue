@@ -293,6 +293,24 @@ function newChat() {
   activeSessionId.value = null;
   resetInput();
 }
+
+/** 删除本地历史对话；后端聊天记忆不在此处清理 */
+function deleteSession(id) {
+  const target = sessions.value.find((session) => session.id === id);
+  if (!target) return;
+  if (!window.confirm(`确定删除对话“${target.title}”？`)) return;
+
+  const wasActive = id === activeSessionId.value;
+  if (wasActive) stop();
+
+  sessions.value = sessions.value.filter((session) => session.id !== id);
+
+  if (wasActive) {
+    activeSessionId.value = sortedSessions.value[0]?.id ?? null;
+    scrollToBottom();
+  }
+  persist();
+}
 </script>
 
 <template>
@@ -336,28 +354,53 @@ function newChat() {
         <p v-if="sortedSessions.length === 0" class="history-empty">
           暂无历史对话
         </p>
-        <button
+        <div
           v-for="session in sortedSessions"
           :key="session.id"
-          class="history-item"
-          :class="{ active: session.id === activeSessionId }"
-          type="button"
-          @click="selectSession(session.id)"
+          class="history-row"
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
+          <button
+            class="history-item"
+            :class="{ active: session.id === activeSessionId }"
+            type="button"
+            @click="selectSession(session.id)"
           >
-            <path
-              d="M21 12a8 8 0 0 1-8 8H6l-3 2 1-4a8 8 0 1 1 17-6Z"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <span>{{ session.title }}</span>
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <path
+                d="M21 12a8 8 0 0 1-8 8H6l-3 2 1-4a8 8 0 1 1 17-6Z"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>{{ session.title }}</span>
+          </button>
+          <button
+            class="history-delete"
+            type="button"
+            title="删除对话"
+            aria-label="删除对话"
+            @click.stop="deleteSession(session.id)"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <path
+                d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path d="M10 11v5M14 11v5" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       <div class="sidebar-footer">
@@ -623,12 +666,16 @@ function newChat() {
   font-size: 12.5px;
 }
 
+.history-row {
+  position: relative;
+}
+
 .history-item {
   display: flex;
   align-items: center;
   gap: 9px;
   width: 100%;
-  padding: 9px 10px;
+  padding: 9px 34px 9px 10px;
   border: 0;
   border-radius: 8px;
   color: #55606e;
@@ -658,9 +705,54 @@ function newChat() {
 }
 
 .history-item span {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.history-delete {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: #9aa0aa;
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    opacity 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.history-row:hover .history-delete,
+.history-delete:focus-visible {
+  opacity: 1;
+}
+
+.history-delete:hover {
+  color: #d93025;
+  background: #fee2e2;
+}
+
+.history-delete svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (hover: none) {
+  .history-delete {
+    opacity: 1;
+  }
 }
 
 .sidebar-footer {
